@@ -114,6 +114,7 @@ function RootNavigator() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="reserve" options={{ presentation: "modal" }} />
           <Stack.Screen name="prepaid" />
+          <Stack.Screen name="passes" />
           <Stack.Screen name="vehicles" />
           <Stack.Screen name="bookings" />
           <Stack.Screen name="announcements" />

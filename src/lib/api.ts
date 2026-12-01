@@ -316,6 +316,30 @@ export function fetchMyPrepaid() {
   return request<MyPrepaidResult>("my-prepaid");
 }
 
+/* ---------- my-passes（お持ちの年間パス・2026-12-02） ----------
+   見せるだけ。購入・割引の適用はアプリではできない（発行は店頭、割引はスタッフが付ける）。 */
+export interface MyPass {
+  id: string;
+  name: string;
+  starts_on: string;   // YYYY-MM-DD
+  expires_on: string;  // YYYY-MM-DD（この日まで使える）
+  active: boolean;
+  discount_type: "percent" | "amount";
+  discount_value: number;
+  target_label: string | null;     // null＝全メニュー
+  target_label_en: string | null;
+  target_shops: string[] | null;   // null＝全店舗
+  use_count: number;
+}
+export interface MyPassesResult {
+  ok: true;
+  passes: MyPass[];
+  active_count: number;
+}
+export function fetchMyPasses() {
+  return request<MyPassesResult>("my-passes");
+}
+
 /* ---------- my-delete-account（アカウントの削除） ---------- */
 /** Appleのガイドライン 5.1.1(v) で必須。アプリのログイン情報だけを消し、
  *  顧客台帳・来店履歴・回数券の残高は店舗の業務記録として残る。 */

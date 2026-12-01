@@ -92,6 +92,15 @@ export function weekday(n: number): string {
 
 /** 「2026年11月26日（木）」／「Thu, Nov 26, 2026」。
  *  year=false で年を省く。time に "10:00" などを渡すと後ろに付ける */
+/** サーバーの日付 "YYYY-MM-DD" を「2027年12月1日」/「Dec 1, 2027」にする（曜日なし）。
+ *  new Date("YYYY-MM-DD") は世界標準時の0時として読まれ、端末の時刻設定によって
+ *  前の日にずれることがあるので、年・月・日を分けて組み立てる。 */
+export function fmtYmd(ymd: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd ?? "");
+  if (!m) return ymd ?? "";
+  return fmtDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), { weekday: false });
+}
+
 export function fmtDate(d: Date, opts: { year?: boolean; weekday?: boolean; time?: string | null } = {}): string {
   const { year = true, weekday: wd = true, time = null } = opts;
   if (current === "en") {

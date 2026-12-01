@@ -26,7 +26,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { GoldButton } from "@/components/GoldButton";
 import { StatusBadge } from "@/components/StatusBadge";
-import { fetchMyBookings, fetchMyCoupons, fetchMyPrepaid, fetchMyStamps, fetchMyVehicles, type Vehicle } from "@/lib/api";
+import { fetchMyBookings, fetchMyCoupons, fetchMyPrepaid, fetchMyStamps, fetchMyVehicles, type Vehicle, fetchMyPasses, type MyPass } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { track } from "@/lib/analytics";
 import { colors, fonts, fontSize, radius, shadow, spacing } from "@/theme";
@@ -34,7 +34,7 @@ import type { Booking, StampCard } from "@/lib/types";
 import { SHOPS, shopLabel, shopMapLinkUrl } from "@/lib/shops";
 
 
-import { fmtDate, t } from "@/lib/i18n";
+import { fmtDate, fmtYmd, t, tServer } from "@/lib/i18n";
 const ACTIVE_STATUSES = new Set(["new", "confirmed", "in_progress"]);
 
 /* 作業の進み具合を3段階で見せる。管理画面で店舗が状態を進めると、
@@ -78,6 +78,8 @@ export default function HomeScreen() {
   const [stamp, setStamp] = useState<StampCard | null>(null);
   // 回数券の残高（0円・未購入のときは出さない）
   const [prepaid, setPrepaid] = useState(0);
+  // 年間パス（有効なものがあるときだけ出す。2026-12-02）
+  const [activePasses, setActivePasses] = useState<MyPass[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
 
   const loadActiveBooking = async () => {
@@ -105,6 +107,7 @@ export default function HomeScreen() {
       fetchMyCoupons().then((r) => setCouponCount(r.available_count ?? 0)),
       fetchMyStamps().then((st) => setStamp(st.card)),
       fetchMyPrepaid().then((pp) => setPrepaid(pp.balance)),
+      fetchMyPasses().then((r) => setActivePasses((r.passes ?? []).filter((p) => p.active))),
       fetchMyVehicles().then((v) => setVehicles(v.selected ?? [])),
     ]);
   };
@@ -269,6 +272,27 @@ export default function HomeScreen() {
             <View style={styles.prepaidBody}>
               <Text style={styles.prepaidLabel}>{t("回数券の残高")}</Text>
               <Text style={styles.prepaidValue}>¥{prepaid.toLocaleString("ja-JP")}</Text>
+            </View>
+            <Feather name="chevron-right" size={20} color={colors.textLight} />
+          </TouchableOpacity>
+        )}
+
+        {/* 05b 年間パス（有効なものをお持ちの方だけに出す。2026-12-02）
+            回数券と同じ見せ方。購入はアプリではできない（見せるだけ）。 */}
+        {activePasses.length > 0 && (
+          <TouchableOpacity
+            style={styles.prepaid}
+            onPress={() => router.push("/passes")}
+            activeOpacity={0.85}
+            accessibilityLabel={t("年間パスを見る")}
+          >
+            <View style={styles.prepaidBody}>
+              <Text style={styles.prepaidLabel}>{t("年間パス")}</Text>
+              <Text style={styles.passName} numberOfLines={2}>
+                {tServer(activePasses[0].name)}
+                {activePasses.length > 1 ? t(" ほか{n}件", { n: activePasses.length - 1 }) : ""}
+              </Text>
+              <Text style={styles.passUntil}>{t("{date}まで", { date: fmtYmd(activePasses[0].expires_on) })}</Text>
             </View>
             <Feather name="chevron-right" size={20} color={colors.textLight} />
           </TouchableOpacity>
@@ -570,6 +594,8 @@ const styles = StyleSheet.create({
   prepaidBody: { flex: 1, gap: 2 },
   prepaidLabel: { fontFamily: fonts.sans, fontSize: fontSize.caption, color: colors.textLight },
   prepaidValue: { fontFamily: fonts.num, fontVariant: ["tabular-nums"], fontSize: 26, color: colors.text },
+  passName: { fontFamily: fonts.sansMedium, fontSize: fontSize.body, color: colors.text, lineHeight: 22 },
+  passUntil: { fontFamily: fonts.sans, fontVariant: ["tabular-nums"], fontSize: fontSize.caption, color: colors.textLight },
 
   /* クーポン・スタンプの案内バナー */
   /* ★ 左右の余白は、上下に並ぶ「車両登録」「ご利用履歴」と同じ spacing.lg にする。
