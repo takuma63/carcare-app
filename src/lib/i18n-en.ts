@@ -477,6 +477,7 @@ export const EN: Record<string, string> = {
   "認証の確認に失敗しました。時間をおいて再度お試しください。": "We couldn't verify your login. Please try again later.",
   "メールアドレスの確認が完了していません": "Your email address hasn't been verified yet",
   "金額が一致しません。アプリを最新にして再度お試しください。": "The amount doesn't match. Please update the app and try again.",
+  "選ばれたメニューを確認できませんでした。お手数ですが、メニューを選び直してください。": "We couldn't verify the selected menu. Please choose the menu again.",
   "お支払いの完了を確認できませんでした。店舗にお問い合わせください。": "We couldn't confirm your payment. Please contact the store.",
   "お支払い金額が予約内容と一致しません。店舗にお問い合わせください。": "The amount paid doesn't match the booking. Please contact the store.",
   "決済の確認に失敗しました。時間をおいて再度お試しください。": "We couldn't verify the payment. Please try again later.",

@@ -409,6 +409,23 @@ export async function fetchMenu(): Promise<MenuResult> {
   }
 }
 
+/** 店舗と来店日を決めたあとのメニュー（2026-12-02）。
+ *  料金は「店舗別の料金（東戸塚など）」と「来店日の期間料金（年末特別価格など）」で変わるので、
+ *  Web予約と同じく店舗・日付を付けて取り直す。これをしていなかったため、
+ *  1.0.0 では東戸塚や年末の日に画面の金額がずれ、予約が断られていた。
+ *  毎回取り直す（店舗・日付ごとに中身が違うため、24時間キャッシュは使わない）。
+ *  取れなければ通常のメニューで続ける（サーバーが正しい金額で受け付ける）。 */
+export async function fetchMenuFor(shop: string, date: string): Promise<MenuResult> {
+  try {
+    return await request<MenuResult>(
+      `menu?shop=${encodeURIComponent(shop)}&date=${encodeURIComponent(date)}`,
+      { method: "GET", auth: false }
+    );
+  } catch {
+    return fetchMenu();
+  }
+}
+
 /* ---------- ask（S3 車種判定）----------
    ★ 他のAPIと違い API_BASE を使わない（上の ASK_URL の注記を参照）。
      request() を通さず、ここだけ個別に組み立てている。 */

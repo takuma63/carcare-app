@@ -6,8 +6,8 @@
    車種判定結果・メニュー選択・店舗日時・備考を1画面ずつ積み上げていく。
 ============================================================ */
 
-import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { fetchMenu, type MenuResult } from "./api";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { fetchMenu, fetchMenuFor, type MenuResult } from "./api";
 import { buildOrderPayload, itemGroupId, needsCategory, summarizeOrder, type Selection, type Selections } from "./pricing";
 import type { MenuGroup } from "./types";
 
@@ -56,6 +56,8 @@ export function ReservationProvider({ children }: { children: React.ReactNode })
   const [menu, setMenu] = useState<MenuResult | null>(null);
   const [menuLoading, setMenuLoading] = useState(false);
   const [menuError, setMenuError] = useState<string | null>(null);
+  /* 今のメニューが、どの店舗・来店日の料金か（"" は店舗・日付なしの基準の料金） */
+  const [menuKey, setMenuKey] = useState<string | null>(null);
 
   const [carInput, setCarInput] = useState("");
   const [official, setOfficial] = useState("");
@@ -71,19 +73,29 @@ export function ReservationProvider({ children }: { children: React.ReactNode })
   const [nominatedStaffId, setNominatedStaffId] = useState<string | null>(null);
   const [note, setNote] = useState("");
 
+  /* ★ 2026-12-02 店舗と来店日が決まっていれば、その店舗・日付の料金でメニューを読む
+     （東戸塚の店舗別料金・年末特別価格などの期間料金。api.ts の fetchMenuFor 参照）。
+     店舗・日付が変わったら読み直す。決まる前（最初の画面）は基準の料金で読む。 */
+  const wantKey = shop && preferredDate ? `${shop}|${preferredDate}` : "";
   const loadMenu = useCallback(async () => {
-    if (menu) return;
+    if (menu && menuKey === wantKey) return;
     setMenuLoading(true);
     setMenuError(null);
     try {
-      const result = await fetchMenu();
+      const result = shop && preferredDate ? await fetchMenuFor(shop, preferredDate) : await fetchMenu();
       setMenu(result);
+      setMenuKey(wantKey);
     } catch (e) {
       setMenuError(e instanceof Error ? e.message : t("メニューの取得に失敗しました"));
     } finally {
       setMenuLoading(false);
     }
-  }, [menu]);
+  }, [menu, menuKey, wantKey, shop, preferredDate]);
+
+  // 店舗・日付を選び直したら、メニュー（料金）も読み直す
+  useEffect(() => {
+    if (menu && wantKey && menuKey !== wantKey) loadMenu();
+  }, [wantKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const applyJudgedCategory = useCallback((newOfficial: string, newCategory: string, newConfidence: "high" | "low") => {
     setOfficial(newOfficial);
