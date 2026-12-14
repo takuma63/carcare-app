@@ -27,6 +27,8 @@ export interface Booking {
   duration_text: string | null;
   created_at: string;
   completed_at: string | null;
+  /** 日時の変更・キャンセルの鍵（2026-12-14）。ご本人の予約にだけ付く */
+  manage_token?: string | null;
 }
 
 export interface Customer {

@@ -54,6 +54,7 @@ export default function BookingsLayout() {
     >
       <Stack.Screen name="index" options={{ title: t("ご利用履歴") }} />
       <Stack.Screen name="[id]" options={{ title: t("予約詳細") }} />
+      <Stack.Screen name="change" options={{ title: t("日時の変更") }} />
     </Stack>
   );
 }

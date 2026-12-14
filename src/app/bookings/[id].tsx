@@ -4,14 +4,15 @@
    ※ 受付QRは廃止済み（来店時はお名前・予約番号で受付）。
 ============================================================ */
 
-import React, { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "@/components/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Card } from "@/components/Card";
 import { StatusBadge } from "@/components/StatusBadge";
-import { fetchMyBookings, ApiError } from "@/lib/api";
+import { fetchMyBookings, manageBooking, ApiError, type ManageInfo } from "@/lib/api";
+import { GoldButton } from "@/components/GoldButton";
 import { track } from "@/lib/analytics";
 import { colors, fonts, fontSize, spacing } from "@/theme";
 import type { Booking } from "@/lib/types";
@@ -24,18 +25,65 @@ export default function BookingDetailScreen() {
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  /* 日時の変更・キャンセル（2026-12-14）。できるかどうか・理由はサーバーが決める */
+  const [manage, setManage] = useState<ManageInfo | null>(null);
+  const [canceling, setCanceling] = useState(false);
 
   useEffect(() => {
     track("screen_view", { screen: "booking_detail" });
-    fetchMyBookings()
-      .then(({ bookings }) => {
-        const found = bookings.find((b) => b.id === id) ?? null;
-        setBooking(found);
-        if (!found) setError(t("予約が見つかりませんでした"));
-      })
-      .catch((e) => setError(e instanceof ApiError ? e.message : t("予約の取得に失敗しました")))
-      .finally(() => setLoading(false));
-  }, [id]);
+  }, []);
+
+  // 日時の変更の画面から戻ってきたときにも読み直す
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      fetchMyBookings()
+        .then(({ bookings }) => {
+          if (!alive) return;
+          const found = bookings.find((b) => b.id === id) ?? null;
+          setBooking(found);
+          setError(found ? null : t("予約が見つかりませんでした"));
+          if (found?.manage_token) {
+            manageBooking({ action: "get", token: found.manage_token })
+              .then((m) => { if (alive) setManage(m); })
+              .catch(() => { if (alive) setManage(null); });   // 変更の案内は補助。取れなくても詳細は出す
+          }
+        })
+        .catch((e) => { if (alive) setError(e instanceof ApiError ? e.message : t("予約の取得に失敗しました")); })
+        .finally(() => { if (alive) setLoading(false); });
+      return () => { alive = false; };
+    }, [id]),
+  );
+
+  const onCancel = () => {
+    if (!booking?.manage_token || !manage) return;
+    Alert.alert(
+      t("ご予約をキャンセルしますか？"),
+      `${formatDateTime(booking.preferred_at)}\n${booking.shop ? shopLabel(booking.shop) : ""}`,
+      [
+        { text: t("予約はそのまま"), style: "cancel" },
+        {
+          text: t("キャンセルする"),
+          style: "destructive",
+          onPress: async () => {
+            setCanceling(true);
+            try {
+              const m = await manageBooking({ action: "cancel", token: booking.manage_token! });
+              setManage(m);
+              setBooking({ ...booking, status: "canceled" });
+              track("booking_cancel", {});
+              Alert.alert(t("ご予約をキャンセルしました"), t("確認のメールをお送りしています。"));
+            } catch (e) {
+              Alert.alert(t("キャンセルできませんでした"), e instanceof Error ? e.message : "");
+            } finally {
+              setCanceling(false);
+            }
+          },
+        },
+      ],
+    );
+  };
 
   if (loading) {
     return (
@@ -73,6 +121,9 @@ export default function BookingDetailScreen() {
         <DetailRow label={t("店舗")} value={booking.shop ? shopLabel(booking.shop) : t("店頭にて調整")} />
         <DetailRow label={t("希望日時")} value={formatDateTime(booking.preferred_at)} />
         <DetailRow label={t("作業時間目安")} value={booking.duration_text ? tServer(booking.duration_text) : t("店頭にて確定")} />
+        {booking.shop === "銀座店" && booking.duration_text?.includes("1〜1.5時間") ? (
+          <Text style={styles.manageNote}>{t("※前後のご予約状況やお車の状態により、お時間をいただく場合がございます。")}</Text>
+        ) : null}
         {booking.payment_status === "paid" && <DetailRow label={t("お支払い")} value={t("お支払い済み")} />}
       </Card>
 
@@ -98,6 +149,33 @@ export default function BookingDetailScreen() {
           <Text style={styles.totalPrice}>{yen(booking.total_price - booking.discount_amount)}</Text>
         </View>
       </Card>
+
+      {/* 日時の変更・キャンセル（2026-12-14）。できないときは理由（締切・お電話でなど）を出す */}
+      {manage && booking.status !== "canceled" ? (
+        <View style={styles.manageBox}>
+          {manage.can_change ? (
+            <GoldButton
+              title={t("日時を変更する")}
+              icon="calendar"
+              onPress={() => router.push(`/bookings/change?id=${booking.id}`)}
+            />
+          ) : manage.change_reason ? (
+            <Text style={styles.manageNote}>{tServer(manage.change_reason)}</Text>
+          ) : null}
+          {manage.can_cancel ? (
+            <>
+              <GoldButton title={t("予約をキャンセルする")} variant="secondary" loading={canceling} onPress={onCancel} />
+              {manage.cancel_until ? (
+                <Text style={styles.manageNote}>
+                  {t("ご来店日の前日からのキャンセルは、お手数ですが店舗へお電話ください。")}
+                </Text>
+              ) : null}
+            </>
+          ) : manage.cancel_reason && manage.cancel_reason !== manage.change_reason ? (
+            <Text style={styles.manageNote}>{tServer(manage.cancel_reason)}</Text>
+          ) : null}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -237,6 +315,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: fontSize.body,
     color: colors.text,
+  },
+  manageBox: {
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  manageNote: {
+    fontFamily: fonts.sans,
+    fontSize: fontSize.caption,
+    color: colors.textLight,
+    lineHeight: 19,
   },
   totalPrice: {
     fontFamily: fonts.num,

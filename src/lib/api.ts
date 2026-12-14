@@ -529,6 +529,59 @@ export function fetchAvailabilityMany(shops: string[], startDate: string, days: 
   });
 }
 
+/* ---------- お客様ご自身での日時変更・キャンセル（2026-12-14） ----------
+   サーバー（booking-manage.js）が決まりを持つ。アプリは「できる／できない（理由）」を出すだけ。
+   予約ごとの鍵（manage_token）で本人を確かめるので、ログインのトークンは送らない。 */
+export interface ManageInfo {
+  shop: string;
+  preferred_at: string;
+  status: string;
+  payable: number;
+  need_min?: number;
+  can_change: boolean;
+  change_reason: string | null;
+  can_cancel: boolean;
+  cancel_reason: string | null;
+  /** この時刻（ご来店日の前日0時）からはお電話でのキャンセル */
+  cancel_until: string | null;
+}
+export interface ManageError extends Error {
+  code?: string;
+  old_total?: number;
+  new_total?: number;
+}
+export async function manageBooking(
+  body: { action: "get" | "change" | "cancel"; token: string; preferred_at?: string; accept_total?: number | null },
+): Promise<ManageInfo> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/booking-manage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...body, via: "app" }),
+    });
+  } catch {
+    throw new ApiError("通信エラーが発生しました。ネットワークをご確認ください。");
+  }
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok || data.ok === false) {
+    const err = new ApiError(typeof data.error === "string" ? data.error : "エラーが発生しました。時間をおいて再度お試しください。", res.status) as ManageError;
+    if (typeof data.code === "string") err.code = data.code;
+    if (typeof data.old_total === "number") err.old_total = data.old_total;
+    if (typeof data.new_total === "number") err.new_total = data.new_total;
+    throw err;
+  }
+  return data.booking as ManageInfo;
+}
+
+/* 日時の変更で使う空き状況。変更する予約自身は埋まりに数えない（exclude_token） */
+export function fetchAvailabilityForChange(shop: string, startDate: string, days: number, manageToken: string) {
+  return request<AvailabilityResult>("availability", {
+    body: { shop, start_date: startDate, days, exclude_token: manageToken },
+    auth: false,
+  });
+}
+
 export function fetchSlots(shop: string, date: string) {
   return request<SlotsResult>("slots", { body: { shop, date }, auth: false });
 }
