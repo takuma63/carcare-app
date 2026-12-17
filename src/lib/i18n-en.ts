@@ -450,7 +450,7 @@ export const EN: Record<string, string> = {
   /* ---------- 予約：完了 ---------- */
   "ご予約ありがとう": "Thank you for",
   "ございました": "your booking",
-  "ご予約を承りました。ご登録のメールアドレスに確認メールをお送りしました。": "We've received your booking. A confirmation email has been sent to your registered address.",
+  "ご予約を承りました。": "We've received your booking.",
   "お支払い済み ¥{amount}": "Paid ¥{amount}",
   "ご来店時は、お名前または予約番号を": "When you arrive, please tell our staff",
   "スタッフにお伝えください": "your name or booking number",
