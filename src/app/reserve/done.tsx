@@ -39,7 +39,7 @@ export default function BookingDoneScreen() {
       </Animated.View>
 
       <Text style={styles.title}>{t("ご予約ありがとう")}{"\n"}{t("ございました")}</Text>
-      <Text style={styles.lead}>{t("ご予約を承りました。確定のご連絡を改めて差し上げます。")}</Text>
+      <Text style={styles.lead}>{t("ご予約を承りました。ご登録のメールアドレスに確認メールをお送りしました。")}</Text>
 
       <View style={styles.ticket}>
         <Text style={styles.ticketLabel}>RECEPTION TICKET</Text>
