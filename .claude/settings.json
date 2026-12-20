@@ -1,5 +1,48 @@
 {
   "enabledPlugins": {
     "expo@claude-plugins-official": true
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CARCARE_GUARD_ROLE=repo python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py\" pre",
+            "timeout": 30,
+            "statusMessage": "安全チェック中…"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CARCARE_GUARD_ROLE=repo python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py\" stop",
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Bash(git push * --force*)",
+      "Bash(git push * -f *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(rm -fr *)",
+      "Bash(rm -rf *)",
+      "Read(**/*.p8)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.production)",
+      "Read(**/fcm-adminsdk.json)",
+      "Read(**/google-play-key.json)",
+      "Read(**/google-services.json)"
+    ]
   }
 }
