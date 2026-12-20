@@ -26,6 +26,17 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && [ -z \"$(git status --porcelain --untracked-files=no)\" ] && git pull --ff-only -q && echo \"[start] GitHub の最新を取り込みました\" || true",
+            "timeout": 60
+          }
+        ]
+      }
     ]
   },
   "permissions": {
