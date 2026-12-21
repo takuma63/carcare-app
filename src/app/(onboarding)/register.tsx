@@ -648,20 +648,31 @@ function CodeInput({
         style={styles.codeHidden}
         value={value}
         onChangeText={(t) => {
-          const digits = t.replace(/[^0-9]/g, "").slice(0, length);
+          const digits = pickCode(t, length);
           onChange(digits);
           if (digits.length === length) onComplete(digits);
         }}
         keyboardType="number-pad"
         autoComplete="one-time-code"
         textContentType="oneTimeCode"
-        maxLength={length}
+        /* 文字数の上限（maxLength）は付けない。メールの文ごと貼られた時に途中で切れて
+           コードが取り出せなくなるため。桁数そろえは pickCode が行う */
         editable={!disabled}
         autoFocus
         caretHidden
+        selectionColor="transparent"
       />
     </TouchableOpacity>
   );
+}
+
+/* 入力（打ち込み・貼り付け）から確認コードを取り出す。
+   ・「確認コード：12345678」のように文ごと貼られても、ちょうど length 桁の数字のかたまりを拾う
+   ・1桁ずつ打っている途中や、余計に打った時は、数字だけを先頭から length 桁まで */
+function pickCode(text: string, length: number): string {
+  const run = text.match(new RegExp("(^|\\D)(\\d{" + length + "})(?!\\d)"));
+  if (run) return run[2];
+  return text.replace(/[^0-9]/g, "").slice(0, length);
 }
 
 function CodeBox({ char, active, reduce }: { char: string; active: boolean; reduce: boolean }) {
@@ -931,7 +942,9 @@ export const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 58,
-    opacity: 0,
+    /* 完全な透明（0）にすると iPhone では指が触れても反応せず、長押しの「ペースト」が出ない。
+       目に見えない程度の不透明度にして、マスの上に重ねたまま長押しを受け取れるようにする（2026-12-21） */
+    opacity: 0.011,
     color: "transparent",
   },
 
